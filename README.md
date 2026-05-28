@@ -1,202 +1,109 @@
-# 📖 Leitor Inteligente de Pôsteres em Tempo Real
+# Leitor OCR Otimizado com IA (Gemini & Tesseract)
 
-Sistema desenvolvido em Python para leitura inteligente de textos em pôsteres utilizando:
+Este é um aplicativo desktop desenvolvido em Python que utiliza visão computacional e inteligência artificial para capturar imagens através da webcam, extrair textos localmente (OCR) e refinar os resultados automaticamente usando o modelo de IA **Gemini 2.5 Flash**.
 
-- OCR (Tesseract)
-- OpenCV
-- Processamento Digital de Imagens
-- Tkinter
-- Conversão de voz (Text-to-Speech)
-
-O projeto permite capturar imagens da webcam em tempo real, aplicar filtros para melhorar a leitura e extrair textos automaticamente.
+O projeto conta com um sistema de áudio para leitura dos textos em voz alta (Acessibilidade) e um indicador inteligente de estabilidade que avisa o momento exato em que a imagem está nítida e pronta para ser capturada, garantindo a máxima precisão no processamento.
 
 ---
 
-# 🚀 Funcionalidades
+## Funcionalidades
 
-✅ Leitura OCR em tempo real  
-✅ Compatível com webcam USB  
-✅ Troca dinâmica de câmera  
-✅ Processamento de imagem para melhorar OCR  
-✅ Leitura de textos coloridos  
-✅ Interface gráfica em Tkinter  
-✅ Conversão de texto em voz  
-✅ Captura em tempo real pela câmera  
+* **Feed de Vídeo em Tempo Real:** Visualização da câmera integrada diretamente na interface gráfica.
+* **Indicador de Estabilidade Dinâmico:** Um sensor matemático baseado no algoritmo de *Laplaciano* analisa o frame continuamente. Mostra **ESTÁVEL** (Bolinha verde) se o texto estiver nítido e parado, ou **INSTÁVEL** (Bolinha vermelha) se houver desfoque de movimento.
+* **OCR Local de Alta Performance:** Extração de texto usando a engine do Tesseract OCR de forma otimizada.
+* **Refinamento com Inteligência Artificial:** Envio do texto bruto para a API do Google Gemini para corrigir erros gramaticais, palavras quebradas devido à binarização e contextualizar a leitura.
+* **Leitura em Voz Alta (TTS):** Transforma o texto extraído em áudio em português (Brasil).
+* **Tratamento de Imagem Inteligente:** Filtros de nitidez e contraste adaptativo (CLAHE) automáticos para garantir leitura clara mesmo em ambientes com sombras ou baixa iluminação.
 
 ---
 
-# 🖼️ Tecnologias Utilizadas
+## Pré-requisitos e Instalação
 
-- Python 3.12
-- OpenCV
-- PyTesseract
-- Pillow
-- NumPy
-- pyttsx3
-- Tkinter
+### 1. Instalação do Tesseract OCR (Obrigatório)
 
----
+O motor de OCR local precisa estar instalado no seu sistema operacional:
 
-# 📂 Estrutura do Projeto
+1. Baixe o instalador do Tesseract para Windows [clicando aqui](https://www.google.com/search?q=https://github.com/UB-Mannheim/tesseract/wiki).
+2. Instale no diretório padrão: `C:\Program Files\Tesseract-OCR`.
+3. **Atenção:** Durante a instalação, certifique-se de marcar a caixinha de dados adicionais de script para incluir o idioma **Portuguese** (por).
+
+### 2. Instalação das Bibliotecas do Python
+
+Abra o seu terminal/prompt de comando na pasta do projeto e instale as dependências executando os seguintes comandos:
 
 ```bash
-📦 leitor_poster2.0
- ┣ 📂 venv
- ┣ 📂 __pycache__
- ┣ 📜 camera.py
- ┣ 📜 main.py
- ┣ 📜 requirements.txt
- ┣ 📜 .gitignore
- ┗ 📜 README.md
+pip install opencv-python
+pip install numpy
+pip install pytesseract
+pip install pyttsx3
+pip install pillow
+pip install google-genai
+
+```
+
+### 3. Configuração da API do Gemini
+
+Abra o arquivo `main.py` e adicione a sua chave de API gerada no Google AI Studio na variável:
+
+```python
+API_KEY_GEMINI = "AIzaSyA0fcxzZICWRBVHNaTSkXh5libT0_e76oQ"
+
 ```
 
 ---
 
-# ⚙️ Instalação
+## Estrutura e Explicação do Código
 
-## 1️⃣ Clone o repositório
+O código está dividido em blocos estratégicos para garantir organização e performance:
 
-```bash
-git clone https://github.com/SEU_USUARIO/leitor_poster2.0.git
-```
+###  Configurações Iniciais e Limpeza
 
-Entre na pasta:
+* `pytesseract.tesseract_cmd`: Aponta o caminho do executável do Tesseract no Windows.
+* `corrigir_texto_com_ia(texto_sujo)`: Função assíncrona que se conecta ao modelo `gemini-2.5-flash` passando instruções restritas (Prompt) para limpar erros de ortografia cometidos pelo OCR de forma invisível ao usuário.
+* `limpar_texto(texto)`: Filtro local que remove linhas vazias, caracteres especiais fantasmas (ruídos de fundo) e analisa se a linha possui mais de 65% de "sujeira", descartando-a antes de enviar para a IA.
 
-```bash
-cd leitor_poster2.0
-```
+###  Visão Computacional e Estabilidade
 
----
+* `verificar_estabilidade(frame)`: Executa a operação matemática `cv2.Laplacian` na imagem convertida em tons de cinza. Ela mede a variação focal (bordas nítidas). Se o valor passar do limiar de segurança (70), o sistema valida que o usuário não está tremendo a câmera e que o texto está focado.
+* `melhorar_imagem(img)`: Aplica um filtro adaptativo chamado CLAHE (Contrast Limited Adaptive Histogram Equalization). Diferente da binarização tradicional em preto-e-branco puro (que borra letras pequenas), o CLAHE clareia o fundo e escurece as letras preservando os contornos reais delas.
 
-# 🐍 Criar Ambiente Virtual
+###  Interface Gráfica (Tkinter) e Loops
 
-## Windows
-
-```bash
-py -3.12 -m venv venv
-```
+* `update_video()`: Roda em um loop contínuo de alta performance (atualizando a cada 10ms), garantindo que o vídeo exiba a imagem a **60 FPS** constantes. Ele também renderiza textualmente os status "ESTÁVEL" ou "INSTÁVEL".
+* `processar_frame()` & `async_refinar_ia()`: São despachados em *threads* em segundo plano (`threading.Thread`). Isso impede que a tela do programa congele ("Não respondendo") enquanto a imagem é processada e a API da IA é consultada.
 
 ---
 
-# ▶️ Ativar Ambiente Virtual
+##  Como Usar o Sistema
 
-## Windows
-
-```bash
-.\venv\Scripts\activate
-```
-
-Após ativar, o terminal ficará parecido com:
-
-```bash
-(venv) C:\projeto>
-```
-
----
-
-# 📦 Instalar Dependências
-
-```bash
-pip install -r requirements.txt
-```
-
----
-
-# ▶️ Executar o Projeto
-
+1. Execute o arquivo principal:
 ```bash
 python main.py
+
 ```
 
----
 
-# 📄 requirements.txt
-
-O projeto utiliza as seguintes bibliotecas:
-
-```txt
-opencv-python
-pillow
-pytesseract
-pyttsx3
-numpy
-```
+2. **Posicione o texto** na frente da sua câmera/webcam.
+3. Olhe para o visor e certifique-se de que o indicador no topo mudou para **`● ESTÁVEL` (Verde)**.
+4. Pressione a **Barra de Espaço** no seu teclado ou clique no botão **Capturar**.
+5. O texto processado aparecerá na caixa inferior. Em poucos segundos, a IA completará o refinamento deixando o texto limpo.
+6. Clique em **Ler em voz alta** para ouvir o texto extraído.
+7. Se quiser resetar a tela para uma nova leitura, basta clicar em **Limpar**.
 
 ---
 
-# 🔍 Configuração do Tesseract OCR
+##  Atalhos do Teclado
 
-Este projeto utiliza o Tesseract OCR.
-
-## Instale o Tesseract:
-
-### Windows
-
-Baixe em:
-
-https://github.com/UB-Mannheim/tesseract/wiki
-
-Após instalar, configure o caminho no código caso necessário:
-
-```python
-pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
-```
+* `[Barra de Espaço]`: Captura a imagem instantaneamente (funciona apenas quando o status estiver **ESTÁVEL**).
 
 ---
 
-# 📷 Funcionalidades da Webcam
+## Comandos Úteis de Manutenção (Terminal)
 
-O sistema suporta:
+Caso precise gerenciar ou testar o ambiente do projeto no futuro:
 
-- Webcam integrada
-- Webcam USB
-- Troca dinâmica de câmera
-- Captura em tempo real
-
----
-
-# 🧠 Processamento de Imagem
-
-O sistema aplica técnicas de:
-
-- Escala de cinza
-- Threshold
-- Nitidez
-- Contraste
-- Redução de ruído
-
-para melhorar a precisão do OCR.
-
----
-
-# 🔊 Conversão de Texto em Voz
-
-Após reconhecer o texto, o sistema pode realizar a leitura em voz utilizando:
-
-```python
-pyttsx3
-```
-
----
-
-# 📌 Melhorias Futuras
-
-- [ ] Exportar texto para PDF
-- [ ] Melhorar OCR para textos inclinados
-- [ ] Reconhecimento automático de idioma
-- [ ] Interface mais moderna
-- [ ] Detecção automática da melhor câmera
-
----
-
-# 👨‍💻 Autor
-
-Desenvolvido por Hyago Rhenan Lopes da Silva
-
-Universidade do Estado de Mato Grosso - UNEMAT
-
----
-
-# 📜 Licença
-
-Este projeto é destinado para fins acadêmicos e educacionais.
+* **Verificar câmeras conectadas no computador:**
+Se seu sistema possuir mais de uma câmera, clique no botão **"Trocar câmera"** na interface para alternar dinamicamente os índices (`0`, `1`, `2`, etc).
+* **Testar se o Tesseract está no Path do Windows:**
+```bash
+tesseract --version
